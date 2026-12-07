@@ -4,6 +4,6 @@
   "scripts": { "test": "playwright test" },
   "devDependencies": {
     "@playwright/test": "^1.65.1",
-    "wrangler": "4.163.0"
+    "wrangler": "4.171.1"
   }
 }
