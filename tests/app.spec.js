@@ -1,6 +1,7 @@
 const { test, expect, item, logs, waitLog } = require('./helpers');
 
-const settle = (page) => page.waitForTimeout(700); // saves are debounced by 300 ms
+// Wait until the app has finished saving (dirty is cleared when the PUT answers), not a fixed delay.
+const settle = (page) => page.waitForFunction(() => dirty === false);
 
 async function plan(page, name, days, types = []) {
   await page.goto('/');

@@ -1,6 +1,7 @@
 const { test, expect, item, waitLog } = require('./helpers');
 
-const settle = (page) => page.waitForTimeout(700);
+// Wait until the app has finished saving (dirty is cleared when the PUT answers), not a fixed delay.
+const settle = (page) => page.waitForFunction(() => dirty === false);
 const P2 = [{ id: 'me', name: 'Me' }, { id: 'an', name: 'Anna' }];
 const row = (page, name) => page.locator('.li', { hasText: name });
 const sec = (page, who) => page.locator('section.sec', { has: page.locator('h2.who', { hasText: who }) });
