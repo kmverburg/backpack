@@ -1,7 +1,5 @@
-const { test, expect, item, waitLog } = require('./helpers');
+const { test, expect, open, settle, item, waitLog } = require('./helpers');
 
-// Wait until the app has finished saving (dirty is cleared when the PUT answers), not a fixed delay.
-const settle = (page) => page.waitForFunction(() => dirty === false);
 const P2 = [{ id: 'me', name: 'Me' }, { id: 'an', name: 'Anna' }];
 const row = (page, name) => page.locator('.li', { hasText: name });
 const sec = (page, who) => page.locator('section.sec', { has: page.locator('h2.who', { hasText: who }) });
@@ -14,7 +12,7 @@ const items = () => [
 ];
 // Plans a trip from the draft form (all people are selected by default).
 async function plan(page, days, who) {
-  await page.goto('/');
+  await open(page);
   await page.locator('#tn').fill('Trip');
   await page.locator('#td').fill(String(days));
   await page.locator('#td').dispatchEvent('change');
@@ -112,7 +110,7 @@ test('saved data from before this change loads as Me only, with ticks kept', asy
     tags: [], items: [item({ id: 'a', name: 'Passport' }), item({ id: 'b', name: 'Socks', mode: 'per', cap: 10 })],
     trips: [{ id: 't1', name: 'Old', days: 3, tags: [], list: [{ id: 'a', name: 'Passport', cat: 'Misc', qty: 1 }, { id: 'b', name: 'Socks', cat: 'Misc', qty: 3 }], checked: { a: true } }],
   });
-  await page.goto('/');
+  await open(page);
   await page.getByRole('button', { name: 'Open' }).click();
   await expect(page.locator('h2.who')).toHaveCount(0); // one traveller: looks as before
   await expect(row(page, 'Passport').locator('input')).toBeChecked();
@@ -127,7 +125,7 @@ test('saved data from before this change loads as Me only, with ticks kept', asy
 });
 
 test('migrate() is idempotent and converts old lines and ticks', async ({ page }) => {
-  await page.goto('/');
+  await open(page);
   const r = await page.evaluate(() => {
     const d = { items: [], tags: [], trips: [{ id: 't', days: 2, tags: [], list: [{ id: 'a', name: 'A', cat: 'X', qty: 1 }], checked: { a: true } }] };
     const once = JSON.stringify(migrate(d));
@@ -143,7 +141,7 @@ test('migrate() is idempotent and converts old lines and ticks', async ({ page }
 
 test('people: add, rename, remove; adding a second suggests reviewing shared items', async ({ page, api }) => {
   await api.put({ tags: [], items: [item({ id: 'a', name: 'First aid kit' }), item({ id: 'b', name: 'Socks' }), item({ id: 'c', name: 'Dress', for: ['me'] })], trips: [] });
-  await page.goto('/');
+  await open(page);
   await page.getByRole('button', { name: 'My items' }).click();
   await expect(page.locator('#review')).toHaveCount(0);
   await page.getByRole('button', { name: 'Rename Me' }).click();
@@ -182,7 +180,7 @@ test('people: add, rename, remove; adding a second suggests reviewing shared ite
 
 test('item form: Who needs it, Only for and packer', async ({ page, api }) => {
   await api.put({ people: P2, tags: [], items: [], trips: [] });
-  await page.goto('/');
+  await open(page);
   await page.getByRole('button', { name: 'My items' }).click();
   await page.getByRole('button', { name: 'Add item' }).click();
   await page.locator('#in').fill('Tent');
