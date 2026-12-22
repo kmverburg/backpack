@@ -1,9 +1,7 @@
-const { test, expect, item, logs, waitLog } = require('./helpers');
-
-const settle = (page) => page.waitForTimeout(700); // saves are debounced by 300 ms
+const { test, expect, open, settle, item, logs, waitLog } = require('./helpers');
 
 async function plan(page, name, days, types = []) {
-  await page.goto('/');
+  await open(page);
   await page.locator('#tn').fill(name);
   await page.locator('#td').fill(String(days));
   await page.locator('#td').dispatchEvent('change');
@@ -90,7 +88,7 @@ test('editing a trip keeps ticks and asks before removing items', async ({ page,
 
 test('adds, edits and deletes an item', async ({ page, api }) => {
   await api.put({ tags: [], items: [], trips: [] });
-  await page.goto('/');
+  await open(page);
   await page.getByRole('button', { name: 'My items' }).click();
   await page.getByRole('button', { name: 'Add item' }).click();
   await page.locator('#in').fill('Camera');
@@ -118,7 +116,7 @@ test('adds, edits and deletes an item', async ({ page, api }) => {
 
 test('adds and removes a trip type', async ({ page, api }) => {
   await api.put({ tags: [], items: [item({ id: 'a', name: 'Skis', tags: ['Winter'] })], trips: [] });
-  await page.goto('/');
+  await open(page);
   await page.getByRole('button', { name: 'My items' }).click();
   await page.locator('#nt').fill('Camping');
   await page.getByRole('button', { name: 'Add type' }).click();
@@ -153,7 +151,7 @@ test('reports thrown browser errors, at most 5 per page load, without user data'
   await api.put({ ...base(), tags: [] });
   const reqs = [];
   page.on('request', (r) => { if (r.url().endsWith('/api/log')) reqs.push(r.postDataJSON()); });
-  await page.goto('/');
+  await open(page);
   await expect(page.locator('#app')).not.toBeEmpty();
   await page.evaluate(() => { for (let i = 0; i < 8; i++) setTimeout(() => { throw new Error('test boom ' + i); }, 0); });
   await page.waitForTimeout(700);
@@ -165,7 +163,7 @@ test('reports thrown browser errors, at most 5 per page load, without user data'
 });
 
 test('reports unhandled promise rejections', async ({ page }) => {
-  await page.goto('/');
+  await open(page);
   const req = page.waitForRequest((r) => r.url().endsWith('/api/log'));
   await page.evaluate(() => { Promise.reject(new Error('rejected')); });
   expect((await req).postDataJSON().message).toBe('rejected');
@@ -177,7 +175,8 @@ test('reports key actions in one batch without user text', async ({ page, api })
   page.on('request', (r) => { if (r.url().endsWith('/api/log')) reqs.push(r.postDataJSON()); });
   await plan(page, 'Zebra Safari', 3);
   await settle(page);
-  expect(reqs.length).toBe(1);
+  // flush() sends the log after dirty is cleared, so wait for the request event itself
+  await expect.poll(() => reqs.length).toBe(1);
   expect(reqs[0].actions).toEqual(['trip_created']);
   const s = JSON.stringify(reqs);
   expect(s).not.toContain('Zebra');
@@ -192,7 +191,7 @@ const renameSetup = (api) => api.put({
   trips: [{ id: 't1', name: 'Trip', days: 3, tags: ['Beach'], list: [{ id: 'swim', name: 'Swim shorts', cat: '', qty: 1 }], checked: { swim: true } }],
 });
 async function startRename(page, from) {
-  await page.goto('/');
+  await open(page);
   await page.getByRole('button', { name: 'My items' }).click();
   await page.getByRole('button', { name: 'Rename ' + from }).click();
 }
@@ -239,7 +238,7 @@ const mk = (id, name, startDate, days = 3) => ({ id, name, days, tags: [], list:
 
 test('saves a start date when planning and shows the date range', async ({ page, api }) => {
   await api.put(base());
-  await page.goto('/');
+  await open(page);
   await page.locator('#tn').fill('Lisbon');
   await page.locator('#td').fill('7');
   await page.locator('#td').dispatchEvent('change');
@@ -259,14 +258,14 @@ test('date range is in the browser locale and crosses months', async ({ browser,
   const ctx = await browser.newContext({ locale: 'en-GB', extraHTTPHeaders: { 'Cf-Access-Jwt-Assertion': 'local-test' } });
   const page = await ctx.newPage();
   await page.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.abort());
-  await page.goto('http://localhost:8788/');
+  await open(page, 'http://localhost:8788/');
   await expect(page.locator('.trip-date')).toHaveText('30 Jul – 3 Aug 2027');
   await ctx.close();
 });
 
 test('edits, changes and clears the start date; undated trips show no date', async ({ page, api }) => {
   await api.put({ ...base(), trips: [mk('a', 'Plain', null)] });
-  await page.goto('/');
+  await open(page);
   await expect(page.locator('.trip-date')).toHaveCount(0);
   await page.getByRole('button', { name: 'Open' }).click();
   await page.getByRole('button', { name: 'Edit trip' }).click();
@@ -293,7 +292,7 @@ test('sorts upcoming first, then undated, then a collapsed Past trips group', as
     mk('p1', 'Old', inDays(-30)), mk('n1', 'Undated', null), mk('u2', 'Later', inDays(40)),
     mk('u1', 'Soon', inDays(5)), mk('p2', 'Older', inDays(-90)), mk('now', 'Ongoing', inDays(-1)),
   ] });
-  await page.goto('/');
+  await open(page);
   const top = page.locator('#app > section:last-of-type > .trip b');
   await expect(top).toHaveText(['Ongoing', 'Soon', 'Later', 'Undated']);
   const past = page.locator('details#pastg');
@@ -308,7 +307,7 @@ test('sorts upcoming first, then undated, then a collapsed Past trips group', as
 
 test('no Past trips group when no trip is past', async ({ page, api }) => {
   await api.put({ ...base(), trips: [mk('a', 'Soon', inDays(2)), mk('b', 'None', null)] });
-  await page.goto('/');
+  await open(page);
   await expect(page.locator('details#pastg')).toHaveCount(0);
 });
 
@@ -317,7 +316,7 @@ const sugs = (page) => page.locator('.sug button');
 
 test('picking a suggestion stores the place on the trip', async ({ page, api }) => {
   await api.put(base());
-  await page.goto('/');
+  await open(page);
   await expect(page.getByLabel('Location')).toBeVisible();
   await page.locator('#tn').fill('Valencia');
   await expect(sugs(page)).toHaveText(['Valencia, Spain', 'Valencia, Venezuela']);
@@ -336,14 +335,14 @@ test('picking a suggestion stores the place on the trip', async ({ page, api }) 
 
 test('a country is shown by its name only', async ({ page, api }) => {
   await api.put(base());
-  await page.goto('/');
+  await open(page);
   await page.locator('#tn').fill('spain');
   await expect(sugs(page)).toHaveText(['Spain']);
 });
 
 test('free text without choosing is allowed and has no location', async ({ page, api }) => {
   await api.put(base());
-  await page.goto('/');
+  await open(page);
   await page.locator('#tn').fill('Valencia');
   await expect(sugs(page)).toHaveCount(2);
   await page.locator('#tn').fill('Grandma\'s cabin');
@@ -356,7 +355,7 @@ test('free text without choosing is allowed and has no location', async ({ page,
 
 test('editing text after choosing drops the place; editing can pick a new one', async ({ page, api }) => {
   await api.put(base());
-  await page.goto('/');
+  await open(page);
   await page.locator('#tn').fill('Lisbon');
   await sugs(page).first().click();
   await page.locator('#tn').fill('Lisbon, June');
@@ -375,7 +374,7 @@ test('editing text after choosing drops the place; editing can pick a new one', 
 
 test('old trips keep their name as location text without coordinates', async ({ page, api }) => {
   await api.put({ ...base(), trips: [mk('a', 'Old trip', '2027-07-12')] });
-  await page.goto('/');
+  await open(page);
   await expect(page.locator('.trip b')).toHaveText('Old trip');
   await expect(page.locator('.trip-date')).toHaveCount(1);
   await page.getByRole('button', { name: 'Open' }).click();
@@ -391,7 +390,7 @@ test('old trips keep their name as location text without coordinates', async ({ 
 test('trip with a location shows it with the country and the start date', async ({ page, api }) => {
   const loc = { name: 'Lisbon', country: 'Portugal', countryCode: 'PT', lat: 38.7, lon: -9.1 };
   await api.put({ ...base(), trips: [{ ...mk('a', 'Lisbon, Portugal', '2027-07-12'), location: loc }] });
-  await page.goto('/');
+  await open(page);
   await expect(page.locator('.trip b')).toHaveText('Lisbon, Portugal');
   await expect(page.locator('.trip-date')).toHaveCount(1);
 });
@@ -400,7 +399,7 @@ test('typing waits 300 ms and sends at most one search per second', async ({ pag
   await api.put(base());
   const times = [];
   await page.route('**/api/places*', (r) => { times.push(Date.now()); r.continue(); });
-  await page.goto('/');
+  await open(page);
   const box = page.locator('#tn');
   await box.pressSequentially('Val', { delay: 50 }); // one burst of typing
   await page.waitForTimeout(150);
@@ -417,7 +416,7 @@ test('typing waits 300 ms and sends at most one search per second', async ({ pag
 
 test('a failing search leaves free typing working', async ({ page, api }) => {
   await api.put(base());
-  await page.goto('/');
+  await open(page);
   await page.locator('#tn').fill('boom town');
   await page.waitForTimeout(800);
   await expect(sugs(page)).toHaveCount(0);
