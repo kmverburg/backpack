@@ -28,4 +28,9 @@ const test = base.extend({
   },
 });
 
-module.exports = { logs, waitLog, test, expect, item, H };
+// Opens the app and waits for the initial load: a late load() render() would wipe typed input, and a save() before ready is dropped.
+const open = async (page, url = '/') => { await page.goto(url); await page.waitForFunction(() => ready === true); };
+// Waits until the app has finished saving (dirty is cleared when the PUT answers), not a fixed delay.
+const settle = (page) => page.waitForFunction(() => ready === true && dirty === false);
+
+module.exports = { open, settle, logs, waitLog, test, expect, item, H };
