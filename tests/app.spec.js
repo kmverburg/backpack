@@ -178,7 +178,8 @@ test('reports key actions in one batch without user text', async ({ page, api })
   page.on('request', (r) => { if (r.url().endsWith('/api/log')) reqs.push(r.postDataJSON()); });
   await plan(page, 'Zebra Safari', 3);
   await settle(page);
-  expect(reqs.length).toBe(1);
+  // flush() sends the log after dirty is cleared, so wait for the request event itself
+  await expect.poll(() => reqs.length).toBe(1);
   expect(reqs[0].actions).toEqual(['trip_created']);
   const s = JSON.stringify(reqs);
   expect(s).not.toContain('Zebra');

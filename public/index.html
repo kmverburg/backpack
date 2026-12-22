@@ -113,9 +113,8 @@ const setStatus=m=>{const e=document.getElementById('status');if(e)e.textContent
 const api=(method,body)=>fetch('/api/state',{method,headers:{'Content-Type':'application/json'},body:body&&JSON.stringify(body)});
 async function load(){
  if(dirty)return;
- for(let i=0;i<3;i++){ // retry: a failed first load would leave the example items on screen, not saved
-  try{const r=await api('GET');if(!r.ok)throw 0;const j=await r.json();rev=j.rev;if(j.data&&j.data.items)S=migrate(j.data);ready=true;setStatus('');return}
-  catch(e){setStatus('Cannot reach the server. Changes are not saved.');if(i<2)await new Promise(r=>setTimeout(r,500))}}
+ try{const r=await api('GET');if(!r.ok)throw 0;const j=await r.json();rev=j.rev;if(j.data&&j.data.items)S=migrate(j.data);ready=true;setStatus('')}
+ catch(e){setStatus('Cannot reach the server. Changes are not saved.')}
 }
 async function push(){
  if(!ready){dirty=false;return}
